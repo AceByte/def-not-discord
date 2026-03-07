@@ -1,0 +1,12 @@
+[
+    {
+        "type": "received",
+        "time": "22:49:20",
+        "text": "10.0.0.1: molin: elo"
+    },
+    {
+        "type": "received",
+        "time": "22:49:28",
+        "text": "10.0.0.1: molin: perker"
+    }
+]

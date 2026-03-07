@@ -121,6 +121,8 @@ def send_messages(sock):
 
                 else:
                     sock.sendall(f"{username}: {message}".encode("utf-8"))
+                    print_message(f"[{format_timestamp()}] {username}: {message}", Fore.GREEN)
+                    save_message({"type": "sent", "time": format_timestamp(), "text": f"{username}: {message}"})
 
                 redraw_input()
 
@@ -241,3 +243,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+22
