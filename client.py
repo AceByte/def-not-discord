@@ -18,13 +18,14 @@ RECONNECT_DELAY = 5
 # big negus
 username = ""
 current_input = ""
+cursor_pos = 0  # cursor position in the input string
 input_lock = threading.Lock()
 stop_event = threading.Event()
 
 # logging
 def load_log():
     if os.path.exists(LOG_FILE):
-        with open(LOG_FILE, 'r', encoding='utf-8') as f:
+        with open(LOG_FILE, 'r') as f:
             try:
                 return json.load(f)
             except json.JSONDecodeError:
@@ -34,7 +35,7 @@ def load_log():
 def save_message(entry):
     log = load_log()
     log.append(entry)
-    with open(LOG_FILE, 'w', encoding='utf-8') as f:
+    with open(LOG_FILE, 'w') as f:
         json.dump(log, f, ensure_ascii=False, indent=4)
 
 # UI
@@ -43,7 +44,9 @@ def clear_input_line():
 
 def redraw_input():
     with input_lock:
-        print(f"\r{Fore.CYAN}> {current_input}{Style.RESET_ALL}", end='', flush=True)
+        # Show input with cursor position
+        display_text = current_input[:cursor_pos] + "│" + current_input[cursor_pos:]
+        print(f"\r{Fore.CYAN}> {display_text}{Style.RESET_ALL}", end='', flush=True)
 
 def print_message(text, color = Fore.WHITE):
     clear_input_line()
@@ -78,7 +81,7 @@ def display_message(raw):
 def receive_messages(sock):
     while not stop_event.is_set():
         try:
-            message = sock.recv(1024).decode("utf-8")
+            message = sock.recv(1024).decode()
             if message:
                 display_message(message)
         except:
@@ -88,7 +91,7 @@ def receive_messages(sock):
  
 # funktion til at sende beskeder til server        
 def send_messages(sock):
-    global current_input
+    global current_input, cursor_pos
     redraw_input()
 
     while not stop_event.is_set():
@@ -99,6 +102,7 @@ def send_messages(sock):
                 with input_lock:
                     message = current_input.strip()
                     current_input = ""
+                    cursor_pos = 0
                 clear_input_line()
 
                 if not message:
@@ -108,7 +112,7 @@ def send_messages(sock):
                 # Commands
                 if message.lower() == "/quit":
                     print_message("Fucker af...", Fore.YELLOW)
-                    sock.sendall(f"{username} skræd".encode("utf-8"))
+                    sock.sendall(f"{username} skræd".encode())
                     stop_event.set()
                     sock.close()
                     break
@@ -120,7 +124,7 @@ def send_messages(sock):
                     show_help()
 
                 else:
-                    sock.sendall(f"{username}: {message}".encode("utf-8"))
+                    sock.sendall(f"{username}: {message}".encode())
                     print_message(f"[{format_timestamp()}] {username}: {message}", Fore.GREEN)
                     save_message({"type": "sent", "time": format_timestamp(), "text": f"{username}: {message}"})
 
@@ -128,8 +132,36 @@ def send_messages(sock):
 
             elif char == "\x08":  # Backspace
                 with input_lock:
-                    current_input = current_input[:-1]
+                    if cursor_pos > 0:
+                        current_input = current_input[:cursor_pos-1] + current_input[cursor_pos:]
+                        cursor_pos -= 1
                 redraw_input()
+
+            elif char == "\x00" or char == "\xe0":  # Special key (Windows)
+                next_char = _getch()
+                if next_char == "K":  # Left arrow
+                    with input_lock:
+                        if cursor_pos > 0:
+                            cursor_pos -= 1
+                    redraw_input()
+                elif next_char == "M":  # Right arrow
+                    with input_lock:
+                        if cursor_pos < len(current_input):
+                            cursor_pos += 1
+                    redraw_input()
+                elif next_char == "S":  # Delete key
+                    with input_lock:
+                        if cursor_pos < len(current_input):
+                            current_input = current_input[:cursor_pos] + current_input[cursor_pos+1:]
+                    redraw_input()
+                elif next_char == "H":  # Home key
+                    with input_lock:
+                        cursor_pos = 0
+                    redraw_input()
+                elif next_char == "O":  # End key
+                    with input_lock:
+                        cursor_pos = len(current_input)
+                    redraw_input()
 
             elif char == "\x03":  # Ctrl+C
                 stop_event.set()
@@ -138,7 +170,8 @@ def send_messages(sock):
 
             else:
                 with input_lock:
-                    current_input += char
+                    current_input = current_input[:cursor_pos] + char + current_input[cursor_pos:]
+                    cursor_pos += 1
                 redraw_input()
 
         except Exception as e:
@@ -150,6 +183,11 @@ def show_help():
     print_message(" /quit              - Fuck af", Fore.CYAN)
     print_message(" /history           - vis chat log", Fore.CYAN)
     print_message(" /help              - tf tror du selv", Fore.CYAN)
+    print_message("─ Keyboard Controls ─────────────", Fore.CYAN)
+    print_message(" ← → (arrows)       - move cursor", Fore.CYAN)
+    print_message(" Delete             - delete char", Fore.CYAN)
+    print_message(" Backspace          - delete left", Fore.CYAN)
+    print_message(" Home/End           - move to line edges", Fore.CYAN)
     print_message("─" * 40, Fore.CYAN)
 
 def show_history():
@@ -190,7 +228,7 @@ def connect():
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.connect((SERVER_IP, PORT))
             print_message(f"yooo '{username}' er her, velkommen til dit fede svin/dumme borderhopper. Skriv /help for commands.", Fore.GREEN)
-            sock.sendall(f"{username} har taget sig sammen til at komme på".encode("utf-8"))
+            sock.sendall(f"{username} har taget sig sammen til at komme på".encode())
             return sock
         except Exception:
             print_message(f"Jaer nej, den prøver vi sku lige igen om {RECONNECT_DELAY}s...", Fore.RED)

@@ -26,8 +26,7 @@ def handle_Client(communication_socket, address):
         print(f"{address}: {message}")
 
         for client in clients:
-            if client != communication_socket:
-                client.send(f"{address[0]}: {message}".encode())
+            client.send(f"{address[0]}: {message}".encode())
 
 while True:
     communication_socket, address = server.accept()
